@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quintaword-v6';
+const CACHE_NAME = 'quintaword-v7';
 const CORE = ['./', 'index.html', 'manifest.json'];
 
 self.addEventListener('install', (event) => {

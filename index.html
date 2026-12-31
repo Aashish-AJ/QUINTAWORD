@@ -446,6 +446,7 @@
   .qw-row:nth-child(odd){ background: rgba(224,174,132,0.16); }
   .qw-row .rank{ width: 30px; font-weight:700; color: var(--text-dim); }
   .qw-row .name{ flex:1; font-weight:600; overflow-wrap:anywhere; }
+  .qw-list .name{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } /* long names are shortened to fit */
   .qw-row .pts{ font-weight:700; white-space:nowrap; }
   .qw-row.me{ background: var(--key-hover); outline: 2px solid var(--amber); }
   .qw-gap{ text-align:center; color: var(--text-dim); font-size:12px; padding:4px; }
@@ -454,7 +455,7 @@
   .qw-word .tries{ color: var(--text-dim); margin-top:4px; overflow-wrap:anywhere; }
   .qw-idbox{ font-weight:700; font-size:20px; letter-spacing:0.05em; text-align:center; padding:14px 8px;
              background: var(--key-bg); border-radius:10px; margin: 10px 0; user-select:all; overflow-wrap:anywhere; }
-  #idDialog input{ letter-spacing: 0.06em; }
+  #idDialog input{ letter-spacing: normal; text-transform: none; font-size: 16px; margin: 6px 0 12px; }
   #idDialog h3{ font-size:15px; margin: 18px 0 4px; }
   #idDialog button, #boardDialog .wide-btn{ width:100%; margin-bottom:8px; }
   #idDialog .danger{ color: var(--amber-dim); background:transparent; border-color:transparent; }
@@ -589,21 +590,34 @@
       <h2>Your player ID</h2>
       <p class="hint">An ID puts you on the points board and keeps your record safe. If your history is ever deleted, or you change phone, enter your ID and everything comes back.</p>
       <h3>Create an ID</h3>
-      <p class="hint">Pick a nickname, 3 to 12 letters or numbers. Everyone can see it on the board, so don't use your full name.</p>
-      <input id="newName" type="text" maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="NICKNAME" aria-label="Nickname">
+      <label class="hint" for="newName">Your name. Anything you like, at least 4 characters. Everyone sees it on the board.</label>
+      <input id="newName" type="text" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Your name">
+      <label class="hint" for="newId">Your ID. Make up your own, at least 4 characters, and keep it secret like a password. If it's easy to guess, someone else could open your record.</label>
+      <input id="newId" type="text" maxlength="100" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Your own secret ID">
       <button class="primary" id="createIdBtn">Create my ID</button>
       <h3>Already have an ID?</h3>
-      <input id="oldId" type="text" maxlength="24" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="NAME-ABC234" aria-label="Player ID">
+      <input id="oldId" type="text" maxlength="100" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Your ID" aria-label="Your ID">
       <button id="restoreIdBtn">Bring back my record</button>
     </div>
     <div id="idHave" style="display:none;">
       <h2>Your player ID</h2>
       <div class="qw-idbox" id="myId"></div>
-      <p class="hint">Save this somewhere safe. It is the only way to get your record back. Keep it private: the board shows only your nickname, and anyone with the full ID can open your record.</p>
+      <p id="myName" style="text-align:center;font-weight:600;font-size:14px;margin:0 0 8px;"></p>
+      <p class="hint">Remember this ID. It is the only way to get your record back. Keep it private: the board shows only your name, and anyone who knows your ID can open your record.</p>
       <button class="primary" id="copyIdBtn">Copy my ID</button>
+      <button id="editIdBtn">Change my name or ID</button>
       <button id="shareIdBtn">Send it to myself</button>
       <button id="switchIdBtn">Use a different ID</button>
       <button class="danger" id="deleteIdBtn">Delete my ID and all records</button>
+    </div>
+    <div id="idEdit" style="display:none;">
+      <h2>Change my name or ID</h2>
+      <label class="hint" for="editName">Your name, shown on the board</label>
+      <input id="editName" type="text" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false">
+      <label class="hint" for="editId">Your secret ID. If you change it, the old one stops working.</label>
+      <input id="editId" type="text" maxlength="100" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+      <button class="primary" id="saveEditBtn">Save</button>
+      <button id="cancelEditBtn">Cancel</button>
     </div>
     <div class="qw-status" id="idStatus" role="status"></div>
     <div class="dialog-actions"><button id="closeId">Close</button></div>
@@ -1967,9 +1981,9 @@ function qwBoardView(board, tab){
   if(!board.top.length){
     out.push(qwEl('p', '', tab === 'today' ? "No one has finished today's word yet. Be the first!" : 'No one played on this day.'));
   }
-  const list = qwEl('div');
-  board.top.forEach(r => list.append(qwBoardRow(r, board.me && r.name === board.me.name)));
-  if(board.me && !board.top.some(r => r.name === board.me.name)){
+  const list = qwEl('div', 'qw-list');
+  board.top.forEach(r => list.append(qwBoardRow(r, r.me)));
+  if(board.me && !board.top.some(r => r.me)){
     list.append(qwEl('div', 'qw-gap', '···'), qwBoardRow(board.me, true));
   }
   out.push(list);
@@ -2036,7 +2050,9 @@ function qwOpenId(){
   const id = qwId();
   $id('idNone').style.display = id ? 'none' : '';
   $id('idHave').style.display = id ? '' : 'none';
+  $id('idEdit').style.display = 'none';
   $id('myId').textContent = id || '';
+  $id('myName').textContent = qwProfile ? 'Name on the board: ' + qwProfile.name : '';
   $id('idStatus').textContent = '';
   $id('deleteIdBtn').textContent = 'Delete my ID and all records';
   $id('restoreIdBtn').textContent = 'Bring back my record';
@@ -2047,12 +2063,15 @@ let qwDeleteArmed = false;
 let qwReplaceArmed = '';
 
 const QW_ERRORS = {
-  taken: 'That nickname is taken. Try another one.',
-  bad_name: 'Use 3 to 12 letters or numbers, with no spaces.',
-  name_not_allowed: "That nickname can't be used. Try another one.",
+  bad_name: 'Your name needs at least 4 characters.',
+  name_not_allowed: "That name can't be shown on the board. Try another one.",
+  bad_id: 'Your ID needs at least 4 characters.',
+  id_same_as_name: 'Your ID must be different from your name, because everyone can see your name.',
+  id_taken: 'Another player already uses that ID. Add something to it.',
   not_found: "That ID wasn't found. Check it and try again.",
   offline: "Couldn't connect. Check your internet and try again."
 };
+const qwTidyId = (text) => text.trim().replace(/\s+/g, ' ');
 async function qwBusy(btn, work){
   btn.disabled = true;
   $id('idStatus').textContent = 'Please wait...';
@@ -2062,23 +2081,22 @@ async function qwBusy(btn, work){
 }
 
 $id('createIdBtn').addEventListener('click', () => qwBusy($id('createIdBtn'), async () => {
-  const name = $id('newName').value.trim().toUpperCase();
-  if(!/^[A-Z0-9]{3,12}$/.test(name)) throw new Error('bad_name');
+  const name = $id('newName').value.trim();
+  const id = qwTidyId($id('newId').value);
   const stats = loadStats();
   // 0 means "no games yet". An empty value would be read as "already played this word".
-  const res = await qwCall('qw_create', { p_name: name, p_stats: { ...stats, lastCompletedPeriod: stats.lastCompletedPeriod || 0 } });
+  const res = await qwCall('qw_create', { p_name: name, p_id: id, p_stats: { ...stats, lastCompletedPeriod: stats.lastCompletedPeriod || 0 } });
   if(res.error) throw new Error(res.error);
-  qwWrite(QW_ID_KEY, res.id);
+  qwWrite(QW_ID_KEY, id);
   qwProfile = res;
   qwOpenId();
-  $id('idStatus').textContent = 'Your ID is ready. Copy it now and keep it safe.';
+  $id('idStatus').textContent = 'Your ID is ready. Remember it, or copy it somewhere safe.';
   qwSync().catch(() => {}); // adds a game already finished today
 }));
 
 $id('restoreIdBtn').addEventListener('click', () => qwBusy($id('restoreIdBtn'), async () => {
-  const typed = $id('oldId').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if(typed.length < 9) throw new Error('not_found');
-  const id = typed.slice(0, -6) + '-' + typed.slice(-6);
+  const id = qwTidyId($id('oldId').value);
+  if(!id) throw new Error('not_found');
   const res = await qwCall('qw_load', { p_id: id });
   if(res.error) throw new Error(res.error);
   // Games here that were never saved under an ID would be replaced, so ask once.
@@ -2093,6 +2111,27 @@ $id('restoreIdBtn').addEventListener('click', () => qwBusy($id('restoreIdBtn'), 
   await qwSync();
   qwOpenId();
   $id('idStatus').textContent = 'Welcome back, ' + res.name + '. Your record is back: ' + loadStats().played + ' games played.';
+}));
+
+// Change name or ID, keeping the record.
+$id('editIdBtn').addEventListener('click', () => qwBusy($id('editIdBtn'), async () => {
+  if(!qwProfile && !(await qwSync())) throw new Error('not_found');
+  $id('editName').value = qwProfile.name;
+  $id('editId').value = qwId();
+  $id('idHave').style.display = 'none';
+  $id('idEdit').style.display = '';
+  $id('idStatus').textContent = '';
+}));
+$id('cancelEditBtn').addEventListener('click', qwOpenId);
+$id('saveEditBtn').addEventListener('click', () => qwBusy($id('saveEditBtn'), async () => {
+  if(qwSyncing) await qwSyncing.catch(() => {}); // don't change the ID under a save in progress
+  const id = qwTidyId($id('editId').value);
+  const res = await qwCall('qw_update', { p_id: qwId(), p_name: $id('editName').value.trim(), p_new_id: id });
+  if(res.error) throw new Error(res.error);
+  qwWrite(QW_ID_KEY, id);
+  qwProfile = res;
+  qwOpenId();
+  $id('idStatus').textContent = 'Saved. Your record is unchanged.';
 }));
 
 $id('copyIdBtn').addEventListener('click', async () => {
