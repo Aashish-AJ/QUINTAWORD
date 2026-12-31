@@ -1,88 +1,51 @@
-const CACHE_NAME = 'quintaword-v4';
-const CORE_ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './valid-words.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-192.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon-180.png',
-  './icons/apple-touch-icon-167.png',
-  './icons/apple-touch-icon-152.png',
-  './icons/apple-touch-icon-120.png'
-];
-
-// Files that change rarely, if ever — safe to serve from cache first, and
-// only refetched when the network is actually unreachable.
-const CACHE_FIRST_PATTERNS = [
-  /icons\//,
-  /valid-words\.json$/
-];
+const CACHE_NAME = 'quintaword-v6';
+const CORE = ['./', 'index.html', 'manifest.json'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(CORE)).catch(() => {}));
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-
-  // Never intercept requests to other domains (the dictionary API, etc.) —
-  // let the browser handle those completely natively. Service workers only
-  // need to manage this site's own files; leaving third-party API calls
-  // alone avoids any chance of this cache logic interfering with them.
-  if (url.origin !== self.location.origin) {
+  const req = event.request;
+  if(req.method !== 'GET') return;
+  const url = new URL(req.url);
+  // Never touch cross-origin requests (dictionary APIs etc.)
+  if(url.origin !== self.location.origin) return;
+  // The owner's settings files must always be fresh
+  if(/(word|board)-config\.json$/.test(url.pathname)){
+    event.respondWith(fetch(req));
     return;
   }
-
-  // word-config.json must always be fresh — never serve a cached copy.
-  if (url.pathname.endsWith('word-config.json')) {
-    event.respondWith(fetch(event.request));
-    return;
-  }
-
-  const isCacheFirst = CACHE_FIRST_PATTERNS.some((pattern) => pattern.test(url.pathname));
-
-  if (isCacheFirst) {
-    // Cache-first: fine for assets that essentially never change.
+  const isCore = req.mode === 'navigate' || /(index\.html|manifest\.json|\/)$/.test(url.pathname);
+  if(isCore){
+    // network-first so updates reach users, cache as offline fallback
     event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        });
-      })
+      fetch(req).then((res) => {
+        if(res.ok){
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req).then((r) => r || caches.match('index.html')))
     );
     return;
   }
-
-  // Network-first for everything else (index.html, manifest.json, etc.) —
-  // always try the network first, and only fall back to the cached copy if
-  // the network genuinely fails (i.e. actually offline).
+  // static assets: cache-first
   event.respondWith(
-    fetch(event.request).then((response) => {
-      if (response.ok && event.request.method === 'GET') {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+    caches.match(req).then((r) => r || fetch(req).then((res) => {
+      if(res.ok){
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(req, copy));
       }
-      return response;
-    }).catch(() => caches.match(event.request))
+      return res;
+    }))
   );
 });

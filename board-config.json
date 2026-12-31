@@ -1,0 +1,5 @@
+{
+  "url": "https://xqkzijtfcuazsdxavyov.supabase.co",
+  "key": "sb_publishable_kYqC1_hWzWOW9N2GCDSoWw_bCzHHJlT",
+  "_note": "Connects the game to the points board. Put the Supabase Project URL in 'url' and the publishable key (starts with sb_publishable_) in 'key'. While either is empty, the points board and player IDs stay hidden and the game works as before. Never put a secret key here."
+}
